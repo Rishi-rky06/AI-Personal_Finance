@@ -1,0 +1,71 @@
+{% extends "tracker/base.html" %}
+{% block title %}Categories — Finance Tracker{% endblock title %}
+{% block content %}
+
+<div class="max-w-xl mx-auto space-y-6">
+
+  <!-- Header -->
+  <div>
+    <h1 class="text-2xl font-bold text-gray-800">Manage Categories</h1>
+    <p class="text-sm text-gray-400 mt-1">Add or remove categories for your transactions.</p>
+  </div>
+
+  <!-- Add Category Form -->
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide mb-3">Add New Category</h2>
+    <form method="post" class="flex gap-3">
+      {% csrf_token %}
+      <input type="text" name="name" required maxlength="100"
+        class="flex-1 px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        placeholder="e.g., Food, Transport, Rent">
+      <button type="submit"
+        class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition whitespace-nowrap">
+        + Add
+      </button>
+    </form>
+    {% if form.name.errors %}
+      <p class="text-red-500 text-xs mt-2">{{ form.name.errors.0 }}</p>
+    {% endif %}
+  </div>
+
+  <!-- Category List -->
+  <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-100">
+      <h2 class="text-sm font-semibold text-gray-600 uppercase tracking-wide">Your Categories</h2>
+    </div>
+
+    {% if categories %}
+      <ul class="divide-y divide-gray-50">
+        {% for cat in categories %}
+          <li class="px-6 py-3 flex items-center justify-between hover:bg-gray-50 transition">
+            <div class="flex items-center gap-3">
+              <span class="w-8 h-8 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center text-xs font-bold">
+                {{ cat.name|first|upper }}
+              </span>
+              <span class="text-sm font-medium text-gray-800">{{ cat.name }}</span>
+            </div>
+            <form method="post" action="{% url 'category_delete' cat.pk %}"
+              onsubmit="return confirm('Delete this category? Existing transactions will not be deleted, but they will become uncategorized.');">
+              {% csrf_token %}
+              <button type="submit" class="text-xs text-red-400 hover:text-red-600 font-medium transition">
+                Delete
+              </button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="text-center py-10 text-gray-400">
+        <p class="text-3xl mb-2">🗂️</p>
+        <p class="text-sm">No categories yet. Add one above!</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="text-center">
+    <a href="{% url 'dashboard' %}" class="text-sm text-indigo-500 hover:underline">← Back to Dashboard</a>
+  </div>
+
+</div>
+
+{% endblock content %}

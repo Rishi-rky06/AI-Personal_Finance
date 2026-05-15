@@ -1,0 +1,35 @@
+{% extends "tracker/base.html" %}
+{% block title %}Confirm Email — Finance Tracker{% endblock %}
+{% block content %}
+<div class="min-h-[80vh] flex items-center justify-center">
+  <div class="w-full max-w-md bg-white rounded-2xl shadow-lg p-8 space-y-6 text-center">
+
+    {% if confirmation %}
+      <div class="text-5xl">✉️</div>
+      <h1 class="text-2xl font-bold text-gray-900">Confirm Your Email</h1>
+      <p class="text-sm text-gray-500">
+        Please confirm that
+        <span class="font-semibold text-gray-700">{{ confirmation.email_address.email }}</span>
+        is your email address.
+      </p>
+      <form method="post">
+        {% csrf_token %}
+        <button type="submit"
+          class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+          Confirm Email Address
+        </button>
+      </form>
+    {% else %}
+      <div class="text-5xl">⚠️</div>
+      <h1 class="text-2xl font-bold text-gray-900">Invalid Confirmation Link</h1>
+      <p class="text-sm text-gray-500">
+        This link is invalid or has already been used.
+      </p>
+      <a href="{% url 'login' %}"
+        class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-6 rounded-lg text-sm transition">
+        Back to Login
+      </a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

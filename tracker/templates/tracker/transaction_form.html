@@ -1,0 +1,211 @@
+{% extends "tracker/base.html" %}
+{% block title %}{{ action }} Transaction — Finance Tracker{% endblock title %}
+{% block content %}
+
+<div class="min-h-[80vh] flex items-center justify-center">
+  <div class="w-full max-w-lg bg-white rounded-2xl shadow-lg p-8 space-y-6">
+
+    <!-- Header -->
+    <div class="text-center">
+      <div class="text-3xl mb-1">{% if action == 'Edit' %}✏️{% else %}➕{% endif %}</div>
+      <h1 class="text-2xl font-bold text-gray-900">{{ action }} Transaction</h1>
+      <p class="text-sm text-gray-400 mt-1">
+        {% if action == 'Edit' %}All fields are pre-filled — change only what you need.
+        {% else %}Record a new income, expense, or refund.{% endif %}
+      </p>
+    </div>
+
+    <!--
+      enctype="multipart/form-data" required for receipt upload — do NOT remove.
+      All amounts must be positive. Choose "Refund" type for a partial/full return.
+    -->
+    <form method="post" enctype="multipart/form-data" class="space-y-4">
+      {% csrf_token %}
+
+      <!-- Title -->
+      <div>
+        <label for="id_title" class="block text-sm font-medium text-gray-700 mb-1">Title</label>
+        <input type="text" name="title" id="id_title" maxlength="200" required
+          value="{{ form.title.value|default_if_none:'' }}"
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          placeholder="e.g., Salary, Grocery Shopping, Amazon Refund">
+        {% if form.title.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.title.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Amount + Currency -->
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label for="id_amount" class="block text-sm font-medium text-gray-700 mb-1">Amount</label>
+          <!--
+            min="0.01" prevents negative and zero at the HTML level.
+            The form also validates this server-side in clean_amount().
+          -->
+          <input type="number" name="amount" id="id_amount"
+            min="0.01" step="0.01" required
+            value="{{ form.amount.value|default_if_none:'' }}"
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="0.00">
+          {% if form.amount.errors %}
+            <p class="text-red-500 text-xs mt-1">{{ form.amount.errors.0 }}</p>
+          {% endif %}
+        </div>
+
+        <div>
+          <label for="id_currency" class="block text-sm font-medium text-gray-700 mb-1">Currency</label>
+          <select name="currency" id="id_currency"
+            class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+            {% for value, label in form.fields.currency.choices %}
+              <option value="{{ value }}"
+                {% if form.currency.value == value %}selected{% endif %}>
+                {{ label }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <!-- INR conversion hint -->
+      <p id="inr-hint" class="text-xs text-indigo-500 -mt-2 hidden">
+        ℹ This amount will be auto-converted to ₹ INR in all summaries and goals.
+      </p>
+
+      <!-- Transaction Type — includes Refund -->
+      <div>
+        <label for="id_transaction_type" class="block text-sm font-medium text-gray-700 mb-1">Type</label>
+        <select name="transaction_type" id="id_transaction_type" required
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+          <option value="" disabled {% if not form.transaction_type.value %}selected{% endif %}>
+            Select type
+          </option>
+          <option value="Income"
+            {% if form.transaction_type.value == 'Income' %}selected{% endif %}>
+            Income
+          </option>
+          <option value="Expense"
+            {% if form.transaction_type.value == 'Expense' %}selected{% endif %}>
+            Expense
+          </option>
+          <option value="Refund"
+            {% if form.transaction_type.value == 'Refund' %}selected{% endif %}>
+            Refund (partial or full return on an expense)
+          </option>
+        </select>
+        <!-- Contextual hint shown when Refund is selected -->
+        <p id="refund-hint" class="text-xs text-amber-600 mt-1 hidden">
+          Enter the refund amount as a positive number. It will be subtracted from your expense total.
+        </p>
+        {% if form.transaction_type.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.transaction_type.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Date -->
+      <div>
+        <label for="id_date" class="block text-sm font-medium text-gray-700 mb-1">Date</label>
+        <input type="date" name="date" id="id_date" required
+          value="{{ form.date.value|default_if_none:'' }}"
+          max="{% now 'Y-m-d' %}"
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        {% if form.date.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.date.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Category -->
+      <div>
+        <label for="id_category" class="block text-sm font-medium text-gray-700 mb-1">
+          Category
+          <a href="{% url 'category_list' %}" class="text-indigo-400 text-xs hover:underline ml-1">(Manage)</a>
+        </label>
+        <select name="category" id="id_category"
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white">
+          <option value="">— No category —</option>
+          {% for cat in form.fields.category.queryset %}
+            <option value="{{ cat.pk }}"
+              {% if form.category.value|stringformat:"s" == cat.pk|stringformat:"s" %}selected{% endif %}>
+              {{ cat.name }}
+            </option>
+          {% endfor %}
+        </select>
+        {% if form.category.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.category.errors.0 }}</p>
+        {% endif %}
+      </div>
+
+      <!-- Description -->
+      <div>
+        <label for="id_description" class="block text-sm font-medium text-gray-700 mb-1">
+          Description <span class="text-gray-400">(optional)</span>
+        </label>
+        <textarea name="description" id="id_description" rows="2"
+          class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+          placeholder="Any notes...">{{ form.description.value|default_if_none:'' }}</textarea>
+      </div>
+
+      <!-- Receipt — images AND PDFs -->
+      <div>
+        <label for="id_receipt" class="block text-sm font-medium text-gray-700 mb-1">
+          Receipt <span class="text-gray-400">(optional — image or PDF)</span>
+        </label>
+        <input type="file" name="receipt" id="id_receipt"
+          accept="image/*,application/pdf"
+          class="w-full text-sm text-gray-500
+            file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0
+            file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700
+            hover:file:bg-indigo-100 transition">
+        {% if form.receipt.errors %}
+          <p class="text-red-500 text-xs mt-1">{{ form.receipt.errors.0 }}</p>
+        {% endif %}
+        {% if form.instance.receipt %}
+          <p class="text-xs text-gray-400 mt-1">
+            Existing receipt:
+            <a href="{{ form.instance.receipt.url }}" target="_blank"
+              class="text-indigo-500 hover:underline">View</a>
+            &nbsp;— upload a new file above to replace it.
+          </p>
+        {% endif %}
+      </div>
+
+      <!-- Submit -->
+      <button type="submit"
+        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">
+        {{ action }} Transaction
+      </button>
+    </form>
+
+    <div class="text-center">
+      <a href="{% url 'transaction_list' %}" class="text-sm text-indigo-500 hover:underline">
+        ← Back to Transactions
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+  const currSel = document.getElementById('id_currency');
+  const typeSel = document.getElementById('id_transaction_type');
+  const inrHint    = document.getElementById('inr-hint');
+  const refundHint = document.getElementById('refund-hint');
+
+  function updateHints() {
+    // Show INR hint only for non-INR currencies
+    inrHint.classList.toggle('hidden', currSel.value === 'INR');
+    // Show refund hint when Refund type is selected
+    refundHint.classList.toggle('hidden', typeSel.value !== 'Refund');
+  }
+
+  currSel.addEventListener('change', updateHints);
+  typeSel.addEventListener('change', updateHints);
+
+  // Run on page load so Edit mode reflects the saved values immediately
+  updateHints();
+
+  // Block typing of negative numbers at the keyboard level
+  document.getElementById('id_amount').addEventListener('input', function () {
+    if (this.value < 0) this.value = Math.abs(this.value);
+  });
+</script>
+
+{% endblock content %}
